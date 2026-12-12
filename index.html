@@ -65,6 +65,39 @@
       font-weight: 700;
     }
 
+    .info-strip {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .info-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px 14px;
+      box-shadow: var(--shadow);
+    }
+
+    .info-label {
+      font-size: 0.78rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .info-val {
+      font-size: 1.02rem;
+      font-weight: 700;
+      margin-top: 2px;
+    }
+
+    .info-sub {
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
     .card {
       background: var(--card);
       border: 1px solid var(--border);
@@ -170,6 +203,7 @@
     }
 
     input[type="number"],
+    input[type="text"],
     input[type="datetime-local"],
     input[type="date"],
     select,
@@ -187,17 +221,6 @@
     textarea {
       min-height: 72px;
       resize: vertical;
-    }
-
-    .tag-chip {
-      border: 1px solid var(--border);
-      background: #faf7f2;
-      color: var(--muted);
-      border-radius: 999px;
-      padding: 5px 11px;
-      font-size: 0.8rem;
-      cursor: pointer;
-      font-weight: 600;
     }
 
     .submit-btn {
@@ -357,6 +380,19 @@
       <div class="cat-badge">主子：momoca</div>
     </header>
 
+    <div class="info-strip">
+      <div class="info-box">
+        <div class="info-label">目前年齡</div>
+        <div class="info-val" id="ageText">計算中...</div>
+        <div class="info-sub">生日：民國 106 年 3 月 25 日</div>
+      </div>
+      <div class="info-box">
+        <div class="info-label">目前體重</div>
+        <div class="info-val" id="currentWeightText">尚無紀錄</div>
+        <div class="info-sub" id="currentWeightSub">點選「體重」即可登錄</div>
+      </div>
+    </div>
+
     <section class="card">
       <div class="section-title">
         <span>新增紀錄</span>
@@ -369,21 +405,26 @@
         <button type="button" class="type-btn" data-type="poop"><span class="emoji">💩</span><span>排便</span></button>
         <button type="button" class="type-btn" data-type="dry"><span class="emoji">🥣</span><span>吃乾乾</span></button>
         <button type="button" class="type-btn" data-type="wet"><span class="emoji">🥫</span><span>吃罐罐</span></button>
+        <button type="button" class="type-btn" data-type="weight"><span class="emoji">⚖️</span><span>體重</span></button>
       </div>
 
       <div class="group-label health">健康狀況</div>
       <div class="type-grid health-grid">
         <button type="button" class="type-btn health-btn" data-type="vomit"><span class="emoji">🤮</span><span>吐吐</span></button>
-        <button type="button" class="type-btn health-btn" data-type="cough"><span class="emoji">😿</span><span>咳嗽</span></button>
-        <button type="button" class="type-btn health-btn" data-type="unwell"><span class="emoji">🤒</span><span>不舒服</span></button>
+        <button type="button" class="type-btn health-btn" data-type="soft_poop"><span class="emoji">😿</span><span>軟便</span></button>
+        <button type="button" class="type-btn health-btn" data-type="other"><span class="emoji">🤒</span><span>其他</span></button>
         <button type="button" class="type-btn health-btn" data-type="vet"><span class="emoji">🏥</span><span>就醫</span></button>
         <button type="button" class="type-btn health-btn" data-type="checkup"><span class="emoji">🩺</span><span>健檢</span></button>
       </div>
 
       <div class="form-row">
-        <div>
+        <div id="countFieldWrap">
           <label for="countInput">次數</label>
           <input id="countInput" type="number" min="1" max="50" value="1" />
+        </div>
+        <div id="weightFieldWrap" style="display:none;">
+          <label for="weightInput">體重（kg）</label>
+          <input id="weightInput" type="number" step="0.01" min="0.1" max="30" placeholder="例如：4.25" />
         </div>
         <div>
           <label for="timeInput">時間</label>
@@ -393,7 +434,7 @@
 
       <div>
         <label for="noteInput">特殊情形備註</label>
-        <textarea id="noteInput" placeholder="輸入備註（例如：吐毛球、乾咳、回診拿藥...）"></textarea>
+        <textarea id="noteInput" placeholder="輸入備註（例如：軟便、其他狀況、回診拿藥...）"></textarea>
       </div>
 
       <button type="button" class="submit-btn" id="saveBtn">儲存到 Google 試算表</button>
@@ -426,18 +467,21 @@
     // 請將下方網址替換為你的 Google Apps Script 網路應用程式網址（結尾為 /exec）
     const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwXc7sJuM7rXUBCITXwRYQN312iK5oWhKQSnilBHSiAFzk-hffFT_U3rdbK5fCyLS3JxA/exec";
     const CAT_NAME = "momoca";
+    // 民國 106 年 3 月 25 日 = 西元 2017-03-25
+    const BIRTH_DATE = new Date(2017, 2, 25);
 
-    const HEALTH_KEYS = ["vomit", "cough", "unwell", "vet", "checkup"];
+    const HEALTH_KEYS = ["vomit", "soft_poop", "other", "vet", "checkup"];
     const TYPE_META = {
-      water:   { label: "喝水", emoji: "💧", isHealth: false },
-      poop:    { label: "排便", emoji: "💩", isHealth: false },
-      dry:     { label: "吃乾乾", emoji: "🥣", isHealth: false },
-      wet:     { label: "吃罐罐", emoji: "🥫", isHealth: false },
-      vomit:   { label: "吐吐", emoji: "🤮", isHealth: true },
-      cough:   { label: "咳嗽", emoji: "😿", isHealth: true },
-      unwell:  { label: "不舒服", emoji: "🤒", isHealth: true },
-      vet:     { label: "就醫", emoji: "🏥", isHealth: true },
-      checkup: { label: "健檢", emoji: "🩺", isHealth: true }
+      water:     { label: "喝水", emoji: "💧", isHealth: false },
+      poop:      { label: "排便", emoji: "💩", isHealth: false },
+      dry:       { label: "吃乾乾", emoji: "🥣", isHealth: false },
+      wet:       { label: "吃罐罐", emoji: "🥫", isHealth: false },
+      weight:    { label: "體重", emoji: "⚖️", isHealth: false },
+      vomit:     { label: "吐吐", emoji: "🤮", isHealth: true },
+      soft_poop: { label: "軟便", emoji: "😿", isHealth: true },
+      other:     { label: "其他", emoji: "🤒", isHealth: true },
+      vet:       { label: "就醫", emoji: "🏥", isHealth: true },
+      checkup:   { label: "健檢", emoji: "🩺", isHealth: true }
     };
 
     let selectedType = "water";
@@ -447,6 +491,9 @@
 
     const syncStatus = document.getElementById("syncStatus");
     const countInput = document.getElementById("countInput");
+    const weightInput = document.getElementById("weightInput");
+    const countFieldWrap = document.getElementById("countFieldWrap");
+    const weightFieldWrap = document.getElementById("weightFieldWrap");
     const timeInput = document.getElementById("timeInput");
     const noteInput = document.getElementById("noteInput");
     const saveBtn = document.getElementById("saveBtn");
@@ -454,9 +501,46 @@
     const endDateInput = document.getElementById("endDateInput");
     const healthQueryList = document.getElementById("healthQueryList");
     const logList = document.getElementById("logList");
+    const ageText = document.getElementById("ageText");
+    const currentWeightText = document.getElementById("currentWeightText");
+    const currentWeightSub = document.getElementById("currentWeightSub");
 
     function setStatus(text) {
       syncStatus.textContent = text;
+    }
+
+    function updateAge() {
+      const now = new Date();
+      let years = now.getFullYear() - BIRTH_DATE.getFullYear();
+      let months = now.getMonth() - BIRTH_DATE.getMonth();
+      if (now.getDate() < BIRTH_DATE.getDate()) months -= 1;
+      if (months < 0) {
+        years -= 1;
+        months += 12;
+      }
+      ageText.textContent = years < 0 ? "尚未出生" : `${years} 歲 ${months} 個月`;
+    }
+
+    function updateCurrentWeight() {
+      const weightLogs = allLogs
+        .filter((item) => item.type === "weight" && (Number(item.weight) > 0 || Number(item.count) > 0))
+        .sort((a, b) => String(b.datetime || "").localeCompare(String(a.datetime || "")));
+
+      if (!weightLogs.length) {
+        currentWeightText.textContent = "尚無紀錄";
+        currentWeightSub.textContent = "點選「體重」即可登錄";
+        return;
+      }
+      const latest = weightLogs[0];
+      const kg = Number(latest.weight) || Number(latest.count);
+      currentWeightText.textContent = `${kg} kg`;
+      currentWeightSub.textContent = `更新：${String(latest.datetime || "").replace("T", " ")}`;
+    }
+
+    function syncInputMode() {
+      const isWeight = selectedType === "weight";
+      countFieldWrap.style.display = isWeight ? "none" : "block";
+      weightFieldWrap.style.display = isWeight ? "block" : "none";
     }
 
     function getLocalDatetimeValue(date = new Date()) {
@@ -483,7 +567,7 @@
 
     async function fetchLogsFromSheet() {
       if (!isConfigured()) {
-        setStatus("尚未填入 Apps Script 網址");
+        setStatus("https://script.google.com/macros/s/AKfycbwXc7sJuM7rXUBCITXwRYQN312iK5oWhKQSnilBHSiAFzk-hffFT_U3rdbK5fCyLS3JxA/exec");
         render();
         return;
       }
@@ -503,7 +587,7 @@
 
     async function postToSheet(payload) {
       if (!isConfigured()) {
-        alert("https://script.google.com/macros/s/AKfycbwXc7sJuM7rXUBCITXwRYQN312iK5oWhKQSnilBHSiAFzk-hffFT_U3rdbK5fCyLS3JxA/exec");
+        alert("請先在程式碼中填入你的 Google Apps Script 網址。");
         return false;
       }
       isBusy = true;
@@ -530,31 +614,47 @@
     }
 
     function init() {
+      updateAge();
       const today = getLocalDateValue();
       timeInput.value = getLocalDatetimeValue();
       startDateInput.value = today;
       endDateInput.value = today;
+      syncInputMode();
 
       document.querySelectorAll(".type-btn").forEach((btn) => {
         btn.addEventListener("click", () => {
           document.querySelectorAll(".type-btn").forEach((b) => b.classList.remove("active"));
           btn.classList.add("active");
           selectedType = btn.dataset.type;
+          syncInputMode();
         });
       });
 
       saveBtn.addEventListener("click", async () => {
         if (isBusy) return;
-        const count = Math.max(1, parseInt(countInput.value, 10) || 1);
         const dtValue = timeInput.value || getLocalDatetimeValue();
         const datePart = dtValue.split("T")[0];
         const note = noteInput.value.trim();
+
+        let weightVal = null;
+        let countVal = 1;
+        if (selectedType === "weight") {
+          weightVal = parseFloat(weightInput.value);
+          if (!weightVal || weightVal <= 0) {
+            alert("請輸入有效的體重（kg）");
+            return;
+          }
+          countVal = 1;
+        } else {
+          countVal = Math.max(1, parseInt(countInput.value, 10) || 1);
+        }
 
         const item = {
           id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
           catName: CAT_NAME,
           type: selectedType,
-          count,
+          count: countVal,
+          weight: weightVal,
           datetime: dtValue,
           date: datePart,
           note
@@ -564,6 +664,7 @@
         if (ok) {
           allLogs.unshift(item);
           countInput.value = 1;
+          weightInput.value = "";
           noteInput.value = "";
           timeInput.value = getLocalDatetimeValue();
           if (datePart < startDateInput.value) startDateInput.value = datePart;
@@ -628,12 +729,16 @@
           .map((k) => `<option value="${k}" ${item.type === k ? "selected" : ""}>${TYPE_META[k].emoji} ${TYPE_META[k].label}</option>`)
           .join("");
 
+        const mainText = item.type === "weight"
+          ? `${meta.emoji} ${meta.label}・${Number(item.weight) || Number(item.count) || ""} kg`
+          : `${meta.emoji} ${meta.label}・${item.count} 次`;
+
         return `
           <div class="log-item${meta.isHealth ? " health-item" : ""}">
             <div class="log-top">
               <div>
-                <div class="log-main">${meta.emoji} ${meta.label}・${item.count} 次</div>
-                <div class="log-time">${escapeHtml(item.datetime.replace("T", " "))}</div>
+                <div class="log-main">${escapeHtml(mainText)}</div>
+                <div class="log-time">${escapeHtml(String(item.datetime || "").replace("T", " "))}</div>
               </div>
               <div class="log-actions">
                 <button type="button" class="secondary-btn edit-btn" data-id="${item.id}">修正</button>
@@ -650,8 +755,8 @@
                     <select class="edit-type">${typeOptions}</select>
                   </div>
                   <div>
-                    <label>次數</label>
-                    <input type="number" class="edit-count" min="1" max="50" value="${Number(item.count) || 1}" />
+                    <label>${item.type === "weight" ? "體重（kg）" : "次數"}</label>
+                    <input type="number" step="${item.type === "weight" ? "0.01" : "1"}" class="edit-count" min="0.1" max="50" value="${item.type === "weight" ? (Number(item.weight) || Number(item.count) || 1) : (Number(item.count) || 1)}" />
                   </div>
                 </div>
                 <div>
@@ -660,7 +765,7 @@
                 </div>
                 <div style="margin-top:8px;">
                   <label>備註</label>
-                  <input type="text" class="edit-note" value="${escapeHtml(item.note || "")}" style="width:100%;padding:9px 11px;border:1px solid var(--border);border-radius:10px;font-size:0.92rem;" />
+                  <input type="text" class="edit-note" value="${escapeHtml(item.note || "")}" />
                 </div>
                 <div class="edit-actions">
                   <button type="button" class="submit-btn save-edit-btn" data-id="${item.id}" style="margin-top:0;padding:9px;">儲存修正</button>
@@ -692,7 +797,7 @@
           const id = btn.dataset.id;
           const card = btn.closest(".log-item");
           const nextType = card.querySelector(".edit-type").value;
-          const nextCount = Math.max(1, parseInt(card.querySelector(".edit-count").value, 10) || 1);
+          const rawNum = parseFloat(card.querySelector(".edit-count").value) || 1;
           const nextDt = card.querySelector(".edit-dt").value || getLocalDatetimeValue();
           const nextDate = nextDt.split("T")[0];
           const nextNote = card.querySelector(".edit-note").value.trim();
@@ -701,7 +806,8 @@
             id,
             catName: CAT_NAME,
             type: nextType,
-            count: nextCount,
+            count: nextType === "weight" ? 1 : Math.max(1, parseInt(rawNum, 10) || 1),
+            weight: nextType === "weight" ? rawNum : null,
             datetime: nextDt,
             date: nextDate,
             note: nextNote
@@ -732,6 +838,9 @@
     }
 
     function render() {
+      updateAge();
+      updateCurrentWeight();
+
       const { start, end } = normalizeDateRange(startDateInput.value, endDateInput.value);
       startDateInput.value = start;
       endDateInput.value = end;
